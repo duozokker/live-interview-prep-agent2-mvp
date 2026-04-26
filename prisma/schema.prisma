@@ -1,0 +1,109 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+
+  artifacts ContextArtifact[]
+  sessions  InterviewSession[]
+}
+
+model ContextArtifact {
+  id        String   @id @default(cuid())
+  userId    String
+  type      ArtifactType
+  filename  String
+  markdown  String
+  source    String
+  createdAt DateTime @default(now())
+
+  user     User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions InterviewArtifact[]
+}
+
+model InterviewSession {
+  id                    String        @id @default(cuid())
+  userId                String
+  mode                  InterviewMode
+  status                SessionStatus @default(draft)
+  durationMinutes       Int           @default(20)
+  liveModel             String        @default("gemini-3.1-flash-live-preview")
+  geminiResumptionHandle String?
+  startedAt             DateTime?
+  endedAt               DateTime?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artifacts  InterviewArtifact[]
+  transcript TranscriptTurn[]
+  report     InterviewReport?
+}
+
+model InterviewArtifact {
+  sessionId  String
+  artifactId String
+
+  session  InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  artifact ContextArtifact  @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+
+  @@id([sessionId, artifactId])
+}
+
+model TranscriptTurn {
+  id        String   @id @default(cuid())
+  sessionId String
+  speaker   Speaker
+  text      String
+  timestamp DateTime @default(now())
+  source    String
+
+  session InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model InterviewReport {
+  id        String   @id @default(cuid())
+  sessionId String   @unique
+  json      Json
+  markdown  String
+  createdAt DateTime @default(now())
+
+  session InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+enum ArtifactType {
+  candidate_profile
+  job_analysis
+  knowledge_base
+  briefing
+  other
+}
+
+enum InterviewMode {
+  realistic_strict
+  coaching
+  hybrid
+}
+
+enum SessionStatus {
+  draft
+  live
+  finished
+  evaluated
+  failed
+}
+
+enum Speaker {
+  user
+  interviewer
+  system
+}
